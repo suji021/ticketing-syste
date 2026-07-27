@@ -1,0 +1,16 @@
+{
+  "name": "university-ticketing-system",
+  "version": "1.0.0",
+  "description": "University Web Ticketing System - Fullstack Node.js & React App",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "server": "node server/index.js",
+    "seed": "node server/seed/seed.js",
+    "test:m1": "node server/scripts/verify_m1.js",
+    "test": "node tests/run-all-tests.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

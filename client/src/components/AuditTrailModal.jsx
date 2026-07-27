@@ -50,7 +50,7 @@ export default function AuditTrailModal({ isOpen, ticket, onClose }) {
             </div>
             <div>
               <h3 className="font-bold text-base flex items-center space-x-2 space-x-reverse">
-                <span>تاریحچه غیرقابل تغییر (Immutable Audit Trail)</span>
+                <span>تاریخچه غیرقابل تغییر (Immutable Audit Trail)</span>
               </h3>
               <p className="text-[11px] text-gray-400 font-mono mt-0.5">
                 کد پیگیری: {currentTicket.tracking_code || currentTicket.id} | عنوان: {currentTicket.title}

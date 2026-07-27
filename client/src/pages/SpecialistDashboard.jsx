@@ -69,6 +69,7 @@ export default function SpecialistDashboard() {
   const handleSelectTicket = async (ticket) => {
     const id = ticket.id || ticket.ticket_id;
     setSelectedTicket(ticket);
+    setMessages([]);
     try {
       const detail = await getTicketById(id);
       setSelectedTicket(detail);

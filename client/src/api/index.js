@@ -26,8 +26,9 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Token might be expired
-      console.warn('Unauthorized request, clearing local session if invalid');
+      console.warn('Unauthorized request, clearing local session');
+      localStorage.removeItem('token');
+      localStorage.removeItem('user_data');
     }
     return Promise.reject(error);
   }
@@ -56,11 +57,8 @@ export const getTicketById = async (id) => {
 };
 
 export const createTicket = async (ticketData) => {
-  // Can accept FormData (for file uploads) or normal JSON object
-  const isFormData = ticketData instanceof FormData;
-  const response = await api.post('/tickets', ticketData, {
-    headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : {},
-  });
+  // Axios handles FormData automatically with correct boundary header
+  const response = await api.post('/tickets', ticketData);
   return response.data;
 };
 
@@ -81,10 +79,8 @@ export const getTicketMessages = async (id) => {
 };
 
 export const addTicketMessage = async (id, messageData) => {
-  const isFormData = messageData instanceof FormData;
-  const response = await api.post(`/tickets/${id}/messages`, messageData, {
-    headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : {},
-  });
+  // Axios handles FormData automatically with correct boundary header
+  const response = await api.post(`/tickets/${id}/messages`, messageData);
   return response.data;
 };
 

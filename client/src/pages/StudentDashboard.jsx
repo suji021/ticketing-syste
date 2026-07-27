@@ -74,6 +74,7 @@ export default function StudentDashboard() {
   const handleSelectTicket = async (ticket) => {
     const id = ticket.id || ticket.ticket_id;
     setSelectedTicket(ticket);
+    setMessages([]);
     try {
       const detail = await getTicketById(id);
       setSelectedTicket(detail);

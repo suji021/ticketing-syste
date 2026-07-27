@@ -98,9 +98,30 @@ export default function AdminDashboard() {
   };
 
   const trends = data?.trends || [];
-  const categoryBreakdown = data?.categoryBreakdown || [];
-  const statusBreakdown = data?.statusBreakdown || [];
-  const specialistMetrics = data?.specialistMetrics || [];
+
+  const categoryBreakdown = Array.isArray(data?.categoryBreakdown)
+    ? data.categoryBreakdown
+    : data?.categoryBreakdown && typeof data.categoryBreakdown === 'object'
+    ? Object.entries(data.categoryBreakdown).map(([name, value]) => ({ name, value }))
+    : [];
+
+  const statusBreakdown = Array.isArray(data?.statusBreakdown)
+    ? data.statusBreakdown
+    : data?.statusBreakdown && typeof data.statusBreakdown === 'object'
+    ? Object.entries(data.statusBreakdown).map(([status, count]) => ({ status, count }))
+    : [];
+
+  const rawSpecialistMetrics = Array.isArray(data?.specialistMetrics) ? data.specialistMetrics : [];
+  const specialistMetrics = rawSpecialistMetrics.map((spec) => ({
+    name: spec.name || spec.user_code || 'کارشناس',
+    handled: spec.handled !== undefined ? spec.handled : (spec.handled_count || 0),
+    resolved: spec.resolved !== undefined ? spec.resolved : (spec.resolved_count || 0),
+    avgResponseHours: spec.avgResponseHours !== undefined
+      ? spec.avgResponseHours
+      : spec.avg_response_time_minutes !== undefined
+      ? (spec.avg_response_time_minutes / 60).toFixed(1)
+      : '۰٫۰'
+  }));
 
   return (
     <div className="space-y-6">

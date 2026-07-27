@@ -21,7 +21,7 @@ router.post('/', authenticateToken, uploadAttachment, createTicket);
 router.get('/', authenticateToken, getTickets);
 router.get('/:id', authenticateToken, getTicketById);
 router.put('/:id/status', authenticateToken, updateTicketStatus);
-router.put('/:id/reassign', authenticateToken, requireRole(['SUPERVISOR', 'ADMIN']), reassignTicket);
+router.put('/:id/reassign', authenticateToken, requireRole(['SPECIALIST', 'SUPERVISOR', 'ADMIN']), reassignTicket);
 
 // Messages & Audit Trail
 router.post('/:id/messages', authenticateToken, uploadAttachment, addMessage);

@@ -49,6 +49,9 @@ export default function SpecialistDashboard() {
   const [replyFileError, setReplyFileError] = useState('');
   const [replyLoading, setReplyLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Re-confirmation modal state
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: null, ticket: null });
 
   const fetchTickets = async () => {
     setLoading(true);
@@ -80,11 +83,17 @@ export default function SpecialistDashboard() {
   };
 
   const myTickets = tickets.filter(
-    (t) => t.specialist_id === user?.id || t.specialist_user_code === user?.user_code
+    (t) =>
+      t.assigned_specialist_id === user?.id ||
+      t.specialist_id === user?.id ||
+      (t.specialist_user_code && t.specialist_user_code === user?.user_code)
   );
   
   const unassignedTickets = tickets.filter(
-    (t) => !t.specialist_id && !t.specialist_name
+    (t) =>
+      !t.assigned_specialist_id &&
+      !t.specialist_id &&
+      !t.specialist_name
   );
 
   const displayedList = (activeTab === 'MY_TICKETS' ? myTickets : unassignedTickets).filter((t) => {
@@ -106,7 +115,7 @@ export default function SpecialistDashboard() {
       setSelectedTicket(updated);
       setActiveTab('MY_TICKETS');
     } catch (err) {
-      showToast('خطا', 'خطا در تخصیص تیکت', 'error');
+      showToast('خطا', err.response?.data?.message || 'خطا در تخصیص تیکت', 'error');
     }
   };
 
@@ -120,7 +129,7 @@ export default function SpecialistDashboard() {
       setSelectedTicket(updated);
       fetchTickets();
     } catch (err) {
-      showToast('خطا', 'خطا در تغییر وضعیت', 'error');
+      showToast('خطا', err.response?.data?.message || 'خطا در تغییر وضعیت', 'error');
     }
   };
 
@@ -325,9 +334,9 @@ export default function SpecialistDashboard() {
 
               {/* Action Buttons for Specialist */}
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200">
-                {!selectedTicket.specialist_id && (
+                {(!selectedTicket.assigned_specialist_id && !selectedTicket.specialist_id) && (
                   <button
-                    onClick={() => handleClaimTicket(selectedTicket)}
+                    onClick={() => setConfirmModal({ isOpen: true, type: 'CLAIM', ticket: selectedTicket })}
                     className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center space-x-1 space-x-reverse"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
@@ -347,11 +356,24 @@ export default function SpecialistDashboard() {
 
                 {selectedTicket.status !== 'حل شده' && selectedTicket.status !== 'بسته شده' && (
                   <button
-                    onClick={() => handleUpdateStatus('حل شده')}
-                    className="px-3 py-1.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold rounded-xl transition-colors flex items-center space-x-1 space-x-reverse"
+                    disabled={selectedTicket.status === 'جدید'}
+                    onClick={() => {
+                      if (selectedTicket.status !== 'جدید') {
+                        setConfirmModal({ isOpen: true, type: 'RESOLVE', ticket: selectedTicket });
+                      }
+                    }}
+                    title={selectedTicket.status === 'جدید' ? 'ابتدا باید شروع بررسی را بزنید' : 'تغییر وضعیت به حل شده'}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-colors flex items-center space-x-1 space-x-reverse border ${
+                      selectedTicket.status === 'جدید'
+                        ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60'
+                        : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border-emerald-200 cursor-pointer'
+                    }`}
                   >
                     <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
                     <span>تغییر به حل شده</span>
+                    {selectedTicket.status === 'جدید' && (
+                      <span className="text-[10px] text-amber-700 mr-1 font-normal">(پیش‌نیاز: شروع بررسی)</span>
+                    )}
                   </button>
                 )}
               </div>
@@ -507,6 +529,86 @@ export default function SpecialistDashboard() {
           </div>
         )}
       </div>
+
+      {/* Re-confirmation Modal for Claiming / Resolving Ticket */}
+      {confirmModal.isOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-gray-100 overflow-hidden animate-scale-up">
+            <div className={`p-5 text-white flex items-center justify-between ${
+              confirmModal.type === 'CLAIM' ? 'bg-gradient-to-r from-amber-600 to-orange-600' : 'bg-gradient-to-r from-emerald-600 to-teal-700'
+            }`}>
+              <div className="flex items-center space-x-2.5 space-x-reverse">
+                <AlertTriangle className="w-5 h-5 text-white" />
+                <h3 className="font-bold text-base">
+                  {confirmModal.type === 'CLAIM' ? 'تایید قبول مسئولیت تیکت' : 'تایید تغییر وضعیت به حل شده'}
+                </h3>
+              </div>
+              <button
+                onClick={() => setConfirmModal({ isOpen: false, type: null, ticket: null })}
+                className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-gray-700">
+                  <span>کد پیگیری:</span>
+                  <span className="font-mono text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">
+                    {confirmModal.ticket?.tracking_code || confirmModal.ticket?.id}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-800 font-bold leading-snug">
+                  {confirmModal.ticket?.title}
+                </p>
+                {confirmModal.ticket?.student_name && (
+                  <p className="text-[11px] text-gray-500">
+                    دانشجو: {confirmModal.ticket.student_name}
+                  </p>
+                )}
+              </div>
+
+              <p className="text-xs text-gray-600 leading-relaxed font-medium">
+                {confirmModal.type === 'CLAIM'
+                  ? 'آیا اطمینان دارید که می‌خواهید مسئولیت این تیکت را بر عهده بگیرید و آن را به لیست تیکت‌های خود اضافه کنید؟'
+                  : 'آیا اطمینان دارید که این تیکت به طور کامل رسیدگی شده است و می‌خواهید وضعیت آن را به «حل شده» تغییر دهید؟'}
+              </p>
+
+              <div className="pt-3 flex items-center justify-end space-x-3 space-x-reverse border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setConfirmModal({ isOpen: false, type: null, ticket: null })}
+                  className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirmModal.type === 'CLAIM') {
+                      handleClaimTicket(confirmModal.ticket);
+                    } else if (confirmModal.type === 'RESOLVE') {
+                      handleUpdateStatus('حل شده');
+                    }
+                    setConfirmModal({ isOpen: false, type: null, ticket: null });
+                  }}
+                  className={`px-5 py-2.5 text-xs font-bold text-white rounded-xl shadow-md transition-all flex items-center space-x-1.5 space-x-reverse cursor-pointer ${
+                    confirmModal.type === 'CLAIM'
+                      ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
+                      : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                  }`}
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  <span>
+                    {confirmModal.type === 'CLAIM' ? 'تایید و قبول مسئولیت' : 'تایید و تغییر به حل شده'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

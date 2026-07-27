@@ -115,39 +115,49 @@ async function createTicket(req, res) {
 async function getTickets(req, res) {
   try {
     const { category, status, assigned_specialist_id, search } = req.query;
-    let query = db('tickets');
+    let query = db('tickets')
+      .leftJoin('users as student', 'tickets.student_id', 'student.id')
+      .leftJoin('users as specialist', 'tickets.assigned_specialist_id', 'specialist.id')
+      .select(
+        'tickets.*',
+        'student.name as student_name',
+        'student.user_code as student_user_code',
+        'specialist.name as specialist_name',
+        'specialist.user_code as specialist_user_code'
+      );
 
     // Role-based scoping
     if (req.user.role === 'STUDENT') {
-      query = query.where({ student_id: req.user.id });
+      query = query.where({ 'tickets.student_id': req.user.id });
     } else if (req.user.role === 'SPECIALIST') {
       query = query.where((builder) => {
-        builder.where('assigned_specialist_id', req.user.id)
-               .orWhereNull('assigned_specialist_id');
+        builder.where('tickets.assigned_specialist_id', req.user.id)
+               .orWhereNull('tickets.assigned_specialist_id');
       });
     }
     // SUPERVISOR & ADMIN see all tickets
 
     // Optional query filters
     if (category) {
-      query = query.where({ category: category.trim() });
+      query = query.where({ 'tickets.category': category.trim() });
     }
     if (status) {
-      query = query.where({ status: status.trim() });
+      query = query.where({ 'tickets.status': status.trim() });
     }
     if (assigned_specialist_id) {
-      query = query.where({ assigned_specialist_id: Number(assigned_specialist_id) });
+      query = query.where({ 'tickets.assigned_specialist_id': Number(assigned_specialist_id) });
     }
     if (search) {
       const searchTerm = `%${search.trim()}%`;
       query = query.where((builder) => {
-        builder.where('title', 'like', searchTerm)
-               .orWhere('description', 'like', searchTerm)
-               .orWhere('tracking_code', 'like', searchTerm);
+        builder.where('tickets.title', 'like', searchTerm)
+               .orWhere('tickets.description', 'like', searchTerm)
+               .orWhere('tickets.tracking_code', 'like', searchTerm)
+               .orWhere('student.name', 'like', searchTerm);
       });
     }
 
-    query = query.orderBy('created_at', 'desc');
+    query = query.orderBy('tickets.created_at', 'desc');
 
     const tickets = await query;
     return res.status(200).json(tickets);
@@ -163,7 +173,18 @@ async function getTickets(req, res) {
 async function getTicketById(req, res) {
   try {
     const ticketId = req.params.id;
-    const ticket = await db('tickets').where({ id: ticketId }).first();
+    const ticket = await db('tickets')
+      .leftJoin('users as student', 'tickets.student_id', 'student.id')
+      .leftJoin('users as specialist', 'tickets.assigned_specialist_id', 'specialist.id')
+      .where({ 'tickets.id': ticketId })
+      .select(
+        'tickets.*',
+        'student.name as student_name',
+        'student.user_code as student_user_code',
+        'specialist.name as specialist_name',
+        'specialist.user_code as specialist_user_code'
+      )
+      .first();
 
     if (!ticket) {
       return res.status(404).json({
@@ -179,6 +200,23 @@ async function getTicketById(req, res) {
         message: 'شما مجاز به مشاهده این تیکت نیستید'
       });
     }
+
+    const messages = await db('messages')
+      .join('users', 'messages.sender_id', 'users.id')
+      .where({ ticket_id: ticketId })
+      .select(
+        'messages.id',
+        'messages.ticket_id',
+        'messages.sender_id',
+        'users.name as sender_name',
+        'users.role as sender_role',
+        'messages.content',
+        'messages.attachment_url',
+        'messages.created_at'
+      )
+      .orderBy('messages.created_at', 'asc');
+
+    ticket.messages = messages;
 
     return res.status(200).json(ticket);
   } catch (error) {
@@ -218,6 +256,15 @@ async function updateTicketStatus(req, res) {
     }
 
     const newStatus = status.trim();
+
+    // Check prerequisite: cannot change directly from 'جدید' to 'حل شده'
+    if (newStatus === 'حل شده' && ticket.status === 'جدید') {
+      return res.status(400).json({
+        error: 'عملیات غیرمجاز',
+        message: 'پیش‌نیاز تغییر وضعیت به "حل شده" این است که تیکت ابتدا شروع بررسی شده باشد.'
+      });
+    }
+
     await db('tickets').where({ id: ticketId }).update({
       status: newStatus,
       updated_at: db.fn.now()
